@@ -17,14 +17,22 @@
 2. **Backup e Restore:** Executar dump real do PostgreSQL (após ajuste de allowlist no Render) e comprovar **restore íntegro** em ambiente isolado com log anexado na Issue #8.
 3. **JWT Fase 2:** Concluir migração removendo dependência de autenticação Bearer legada com janela de compatibilidade validada.
 
-### 2.2 Arquitetura de Crescimento Exponencial no GSC (158.845 URLs)
-- **Painel GSC de 10/12/2026 — total consolidado não indexado: 63,8 mil páginas**, incluindo **60.012 "Detectadas, não indexadas"**, **2.535 erros 404** e **550 "Rastreadas, não indexadas"**.
+### 2.2 Arquitetura de Crescimento Exponencial no GSC
+
+#### 2.2.1 Fontes e números datados
+- **158.736 URLs** — gerador/repositório do Índice, conforme `PR #327` do Filtra.AI.
+- **158.845 URLs** — GSC, painel **Sitemaps**, coleta de **15/12/2026**.
+- **63,8 mil páginas não indexadas** — GSC, painel **Indexação**, coleta de **10/12/2026**, incluindo **60.012 "Detectadas, não indexadas"**, **2.535 erros 404** e **550 "Rastreadas, não indexadas"**.
+- Os três números têm fontes e datas distintas e não devem ser tratados como o mesmo total; a diferença entre 158.845 (GSC Sitemaps, 15/12/2026) e 158.736 (PR #327) deve ser reconciliada antes de qualquer escala.
 - **Prioridade antes de qualquer escala:** fatiamento de sitemaps com **<= 35.000 URLs por arquivo** e reconciliação de rotas.
+
+#### 2.2.2 Indexação escalonada — proposta, não decisão
+- O uso de `noindex, follow` temporário em páginas de micro-cauda é **apenas uma proposta**, sujeita à **autorização explícita de Lucas** antes de qualquer implementação; não é decisão aprovada nem gate vigente.
 1. **Fatiamento de Sitemaps (`<= 35.000` URLs por arquivo):**
    - Quebrar `sitemap-index.xml` em arquivos isolados por vertical e tier (`sitemap-comercial.xml`, `sitemap-cidades-tier1.xml`, `sitemap-cidades-tier2.xml`, `sitemap-ie.xml`).
    - Reconciliar exatamente as **158.845 URLs** do GSC com o repositório (`158.736`) e investigar os `260` erros `5xx` e `2.535` erros `404` (`PR #325`).
-2. **Indexação Escalonada (*Tiered Indexing*):**
-   - Aplicar `noindex, follow` temporário nas páginas de micro-cauda sem demanda comprovada até que `sitemap-comercial.xml` e `sitemap-cidades-tier1.xml` atinjam **>= 80% de indexação** (destravando as `60.012` URLs em *"Detectadas, não indexadas"*).
+2. **Indexação Escalonada (*Tiered Indexing*) — proposta sujeita à autorização de Lucas (ver 2.2.2):**
+   - Proposta (não aprovada): aplicar `noindex, follow` temporário nas páginas de micro-cauda sem demanda comprovada até que `sitemap-comercial.xml` e `sitemap-cidades-tier1.xml` atinjam **>= 80% de indexação** (destravando as `60.012` URLs em *"Detectadas, não indexadas"*). Sem autorização explícita de Lucas, nada disso é implementado.
    - Atualizar `<lastmod>` estritamente quando houver alteração real nos dados da Receita Federal ou avaliações.
 3. **Malha Interna de Alta Densidade (Profundidade <= 3 cliques):**
    - Injetar em cada folha `[Segmento] em [Cidade]` dois blocos de links HTML estáticos: *"Top segmentos em [Cidade]"* (cruzamento vertical) e *"[Segmento] em cidades vizinhas"* (proximidade geográfica), alimentados por hubs estaduais e rankings nacionais.
