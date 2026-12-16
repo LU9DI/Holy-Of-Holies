@@ -18,6 +18,8 @@
 3. **JWT Fase 2:** Concluir migração removendo dependência de autenticação Bearer legada com janela de compatibilidade validada.
 
 ### 2.2 Arquitetura de Crescimento Exponencial no GSC (158.845 URLs)
+- **Painel GSC de 10/12/2026 — total consolidado não indexado: 63,8 mil páginas**, incluindo **60.012 "Detectadas, não indexadas"**, **2.535 erros 404** e **550 "Rastreadas, não indexadas"**.
+- **Prioridade antes de qualquer escala:** fatiamento de sitemaps com **<= 35.000 URLs por arquivo** e reconciliação de rotas.
 1. **Fatiamento de Sitemaps (`<= 35.000` URLs por arquivo):**
    - Quebrar `sitemap-index.xml` em arquivos isolados por vertical e tier (`sitemap-comercial.xml`, `sitemap-cidades-tier1.xml`, `sitemap-cidades-tier2.xml`, `sitemap-ie.xml`).
    - Reconciliar exatamente as **158.845 URLs** do GSC com o repositório (`158.736`) e investigar os `260` erros `5xx` e `2.535` erros `404` (`PR #325`).
@@ -35,12 +37,23 @@
 
 ---
 
-## 3. AEGIS — Transporte Resiliente e Edge TEE + PIR (Pós `PR #191`)
-- **Gate de Aceite:** Benchmark automatizado comprovando taxa de entrega **>= 95%** sob modelo de perda em rajada **Gilbert-Elliott**, jitter assimétrico e criptografia **AEAD** ativa (sem otimização artificial para perda uniforme).
-- **Roadmap Técnico:**
-  - Injeção dinâmica de **FEC adaptativo** (Cauchy Reed-Solomon sistemático ou RaptorQ) calibrado pela probabilidade de transição `Good -> Bad` do canal.
-  - Controle de fluxo híbrido (estimativa de `min-RTT` + banda de gargalo) com **padding AEAD de tamanho constante** para mitigar análise de tráfego na borda do TEE.
-  - **Batch PIR com Cuckoo Hashing** multi-tabela para amortizar custo de CPU dentro do Edge TEE.
+## 3. AEGIS — Arquitetura Híbrida e Ablação A/B/C/D
+- **Meta redefinida:** **>= 95% de desempenho percebido em WAN real**, sem exigir que todo o bulk percorra a rota complexa de relays.
+- **Control Plane:** descoberta privada via **PIR/Pirex**, autorização, identidade e seleção de rota.
+- **Data Plane:** cache local autenticado conforme **RFC 9111** + túnel cifrado **direto ou de 1 salto em Rust**, com avaliação de **Multipath QUIC (RFC 10069)** e **MPTCP (RFC 8684)**.
+- **Política de privacidade:** **1 salto é obrigatório sempre que a política exigir anonimato de IP**; túnel direto não é apresentado como equivalente ao anonimato por relay.
+
+### Gates separados
+- **Gate A — Transferência:** throughput AEGIS / direto **>= 95%** nos perfis elegíveis, medindo **cache-hit e cache-miss separadamente**.
+- **Gate B — Interatividade:** latência **p50 e p95 <= 1,05x** da conexão direta nos mesmos cenários.
+- **Gate C — Privacidade e Integridade:** **100%** nos testes obrigatórios de autenticação, integridade, revogação e política de exposição.
+
+### Matriz de ablação
+- **A:** AEGIS atual.
+- **B:** Rust + transporte atual.
+- **C:** Descoberta privada + bulk de 1 salto.
+- **D:** Rust + cache + descoberta privada + bulk de 1 salto.
+- Cada mecanismo deve provar ganho isolado antes de ser combinado; cache-hit não pode esconder cache-miss lento.
 
 ---
 
